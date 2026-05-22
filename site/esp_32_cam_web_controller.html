@@ -1,0 +1,1081 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ESP32-CAM Controller</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0f14;
+      --panel: #121821;
+      --panel-2: #0f141c;
+      --text: #e6edf3;
+      --muted: #93a4b8;
+      --line: #263241;
+      --accent: #58a6ff;
+      --good: #2ea043;
+      --warn: #f2cc60;
+      --bad: #f85149;
+      --btn: #1a2230;
+      --btn-hover: #233044;
+      --btn-active: #2b3b52;
+      --shadow: 0 12px 32px rgba(0,0,0,.35);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: radial-gradient(1200px 800px at 20% 0%, #101723 0%, var(--bg) 45%, #080b10 100%);
+      color: var(--text);
+      font: 14px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .wrap {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 1.6fr .9fr;
+      gap: 16px;
+      min-height: 100%;
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01));
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255,255,255,.02);
+    }
+
+    .title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: .2px;
+    }
+
+    .subtle { color: var(--muted); font-size: 12px; }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--panel-2);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 9px; height: 9px; border-radius: 50%; background: var(--bad);
+      box-shadow: 0 0 0 3px rgba(248,81,73,.12);
+    }
+    .dot.ok { background: var(--good); box-shadow: 0 0 0 3px rgba(46,160,67,.12); }
+    .dot.warn { background: var(--warn); box-shadow: 0 0 0 3px rgba(242,204,96,.12); }
+
+    .viewer {
+      padding: 12px;
+    }
+
+    .video-box {
+      aspect-ratio: 4 / 3;
+      width: 100%;
+      background: #05070a;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .video-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      background: #05070a;
+      -webkit-transform: scale(-1);
+      transform: scale(-1);
+    }
+
+    .overlay {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+
+    .overlay span {
+      background: rgba(10,14,20,.72);
+      border: 1px solid rgba(255,255,255,.08);
+      color: #dce6f1;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      backdrop-filter: blur(8px);
+    }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    button, input, select {
+      font: inherit;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: var(--btn);
+      color: var(--text);
+      border-radius: 14px;
+      min-height: 48px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: .15s ease;
+      user-select: none;
+    }
+    .btn:hover { background: var(--btn-hover); }
+    .btn:active, .btn.active { background: var(--btn-active); transform: translateY(1px); }
+    .btn.primary { border-color: rgba(88,166,255,.35); box-shadow: inset 0 0 0 1px rgba(88,166,255,.12); }
+    .btn.danger { border-color: rgba(248,81,73,.35); }
+    .btn.wide { grid-column: span 3; }
+    .btn.small { min-height: 42px; padding: 8px 10px; }
+
+    .panel {
+      padding: 14px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .section {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(255,255,255,.02);
+      padding: 12px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .section h3 {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .12em;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .stack {
+      display: grid;
+      gap: 8px;
+    }
+
+    .field {
+      display: grid;
+      gap: 6px;
+    }
+
+    .field label {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .field input[type="text"],
+    .field input[type="number"] {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: #0b1118;
+      color: var(--text);
+      border-radius: 12px;
+      padding: 11px 12px;
+      outline: none;
+    }
+
+    .field input[type="range"] {
+      width: 100%;
+    }
+
+    .kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 26px;
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 8px;
+      background: #121a24;
+      border: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .log {
+      max-height: 200px;
+      overflow: auto;
+      background: #081018;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px;
+      color: #b9c7d6;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .status-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .stat {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px;
+      background: rgba(255,255,255,.02);
+    }
+
+    .stat .k { color: var(--muted); font-size: 12px; }
+    .stat .v { font-size: 14px; font-weight: 700; margin-top: 3px; }
+
+    .hint {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    @media (max-width: 980px) {
+      .wrap { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 640px) {
+      .toolbar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .btn.wide { grid-column: span 3; }
+      .grid-2, .status-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="title">ESP32-CAM Controller</div>
+          <div class="subtle">Відео, рух, OTA, API</div>
+        </div>
+        <div class="pill"><span id="connDot" class="dot"></span><span id="connText">offline</span></div>
+      </div>
+
+      <div class="viewer">
+        <div class="video-box">
+          <img id="stream" alt="Video stream" />
+          <div class="overlay">
+            <span id="ovMotion">stop</span>
+            <span id="ovSpeed">speed 160</span>
+            <span id="ovMode">HTTP</span>
+          </div>
+        </div>
+
+        <div class="toolbar" aria-label="Movement controls">
+          <button class="btn" data-cmd="forward_left">↖</button>
+          <button class="btn primary" data-cmd="forward">↑</button>
+          <button class="btn" data-cmd="forward_right">↗</button>
+          <button class="btn" data-cmd="left">←</button>
+          <button class="btn danger" data-cmd="stop">■</button>
+          <button class="btn" data-cmd="right">→</button>
+          <button class="btn" data-cmd="pivot_left">⟲</button>
+          <button class="btn" data-cmd="backward">↓</button>
+          <button class="btn" data-cmd="pivot_right">⟳</button>
+          <button class="btn wide danger" data-cmd="stop">Emergency stop</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="title">Панель</div>
+          <div class="subtle">API, WebSocket, телеметрія</div>
+        </div>
+        <div class="pill"><span class="dot warn"></span><span id="apiLabel">api</span></div>
+      </div>
+
+      <div class="panel">
+        <div class="section">
+          <h3>Підключення</h3>
+          <div class="grid-2">
+            <div class="field">
+              <label for="baseUrl">Базовий URL</label>
+              <input id="baseUrl" type="text" placeholder="http://192.168.1.50:80" />
+            </div>
+            <div class="field">
+              <label for="wsUrl">WebSocket URL</label>
+              <input id="wsUrl" type="text" placeholder="ws://192.168.1.50:80/api/v1/ws" />
+            </div>
+          </div>
+          <div class="row">
+            <button id="btnConnect" class="btn small primary">Connect</button>
+            <button id="btnRefresh" class="btn small">Refresh status</button>
+            <button id="btnWs" class="btn small">WS send test</button>
+          </div>
+          <div class="hint">Стрім очікується на <span class="kbd">:81/stream</span>. API – на <span class="kbd">/api/v1/*</span>.</div>
+        </div>
+
+        <div class="section">
+          <h3>Швидкість</h3>
+          <div class="field">
+            <label for="speed">Speed: <span id="speedVal">160</span></label>
+            <input id="speed" type="range" min="0" max="255" value="160" />
+          </div>
+          <div class="field">
+            <label for="duration">Auto stop, ms</label>
+            <input id="duration" type="number" min="0" step="50" value="0" />
+          </div>
+        </div>
+
+        <div class="section">
+          <h3>Статус</h3>
+          <div class="status-grid">
+            <div class="stat"><div class="k">Wi‑Fi</div><div class="v" id="stWifi">–</div></div>
+            <div class="stat"><div class="k">RSSI</div><div class="v" id="stRssi">–</div></div>
+            <div class="stat"><div class="k">Motion</div><div class="v" id="stMotion">–</div></div>
+            <div class="stat"><div class="k">Heap</div><div class="v" id="stHeap">–</div></div>
+            <div class="stat"><div class="k">Uptime</div><div class="v" id="stUptime">–</div></div>
+            <div class="stat"><div class="k">FW</div><div class="v" id="stFw">–</div></div>
+          </div>
+        </div>
+
+        <div class="section">
+          <h3>Журнал</h3>
+          <div id="log" class="log"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const STORAGE_KEYS = {
+      baseUrl: 'esp32cam.baseUrl',
+      wsUrl: 'esp32cam.wsUrl'
+    };
+
+    const state = {
+      baseUrl: '',
+      wsUrl: '',
+      ws: null,
+      wsOpen: false,
+      pollTimer: null,
+      reconnectTimer: null,
+      reconnectAttempts: 0,
+      reconnectEnabled: true,
+      streamUrl: '',
+      streamRetryTimer: null,
+      streamRetryAttempts: 0,
+      activeControl: null,
+      keyboardPressed: new Set(),
+      keyboardCommand: 'stop',
+      keyboardActiveButton: null,
+    };
+
+    function log(message) {
+      const time = new Date().toLocaleTimeString();
+      const row = `[${time}] ${message}`;
+      const node = $('log');
+      node.textContent = node.textContent ? `${node.textContent}\n${row}` : row;
+      node.scrollTop = node.scrollHeight;
+    }
+
+    function setConnectionBadge(kind, text) {
+      const dot = $('connDot');
+      dot.classList.remove('ok', 'warn');
+      if (kind === 'ok') dot.classList.add('ok');
+      if (kind === 'warn') dot.classList.add('warn');
+      $('connText').textContent = text;
+    }
+
+    function updateApiLabel(url) {
+      try {
+        const u = new URL(url);
+        $('apiLabel').textContent = u.host;
+      } catch {
+        $('apiLabel').textContent = 'api';
+      }
+    }
+
+    function saveConnection(baseUrl, wsUrl) {
+      try {
+        localStorage.setItem(STORAGE_KEYS.baseUrl, baseUrl || '');
+        localStorage.setItem(STORAGE_KEYS.wsUrl, wsUrl || '');
+      } catch {
+        log('Storage is not available, URL not persisted');
+      }
+    }
+
+    function loadConnection() {
+      try {
+        return {
+          baseUrl: localStorage.getItem(STORAGE_KEYS.baseUrl) || '',
+          wsUrl: localStorage.getItem(STORAGE_KEYS.wsUrl) || ''
+        };
+      } catch {
+        return { baseUrl: '', wsUrl: '' };
+      }
+    }
+
+    function clearReconnectTimer() {
+      if (state.reconnectTimer) {
+        clearTimeout(state.reconnectTimer);
+        state.reconnectTimer = null;
+      }
+    }
+
+    function clearStreamRetryTimer() {
+      if (state.streamRetryTimer) {
+        clearTimeout(state.streamRetryTimer);
+        state.streamRetryTimer = null;
+      }
+    }
+
+    function withCacheBuster(url) {
+      try {
+        const u = new URL(url);
+        u.searchParams.set('_ts', Date.now().toString());
+        return u.toString();
+      } catch {
+        return `${url}${url.includes('?') ? '&' : '?'}_ts=${Date.now()}`;
+      }
+    }
+
+    function restartStream(url, reason = 'restart') {
+      if (!url) return;
+
+      state.streamUrl = url;
+      const stream = $('stream');
+      const nextUrl = withCacheBuster(url);
+
+      clearStreamRetryTimer();
+      stream.removeAttribute('src');
+      stream.src = nextUrl;
+      log(`Stream ${reason}: ${url}`);
+    }
+
+    function scheduleStreamRetry(reason = 'error') {
+      if (state.streamRetryTimer || !state.streamUrl) {
+        return;
+      }
+
+      state.streamRetryAttempts += 1;
+      const delayMs = Math.min(1000 * (2 ** (state.streamRetryAttempts - 1)), 10000);
+      log(`Stream retry in ${delayMs}ms (${reason})`);
+
+      state.streamRetryTimer = setTimeout(() => {
+        state.streamRetryTimer = null;
+        restartStream(state.streamUrl, 'retry');
+      }, delayMs);
+    }
+
+    function bindStreamEvents() {
+      const stream = $('stream');
+
+      stream.onerror = () => {
+        scheduleStreamRetry('img error');
+      };
+
+      stream.onload = () => {
+        state.streamRetryAttempts = 0;
+        clearStreamRetryTimer();
+      };
+    }
+
+    function scheduleWsReconnect() {
+      if (!state.reconnectEnabled || !state.wsUrl || state.reconnectTimer) {
+        return;
+      }
+
+      state.reconnectAttempts += 1;
+      const delayMs = Math.min(1000 * (2 ** (state.reconnectAttempts - 1)), 15000);
+      setConnectionBadge('warn', `reconnect ${Math.round(delayMs / 1000)}s`);
+      log(`WS reconnect scheduled in ${delayMs}ms (attempt ${state.reconnectAttempts})`);
+
+      state.reconnectTimer = setTimeout(() => {
+        state.reconnectTimer = null;
+        connectWS();
+      }, delayMs);
+    }
+
+    function closeCurrentWS() {
+      if (!state.ws) {
+        return;
+      }
+
+      state.ws.onopen = null;
+      state.ws.onclose = null;
+      state.ws.onerror = null;
+      state.ws.onmessage = null;
+      try {
+        state.ws.close();
+      } catch {
+        // Ignore close errors from broken sockets.
+      }
+      state.ws = null;
+      state.wsOpen = false;
+    }
+
+    function normalizeBaseUrl(raw) {
+      const candidate = raw.trim();
+      if (!candidate) return '';
+      const withProtocol = /^(https?:)?\/\//i.test(candidate) ? candidate : `http://${candidate}`;
+      const parsed = new URL(withProtocol);
+      if (!parsed.port) {
+        parsed.port = '80';
+      }
+      return `${parsed.protocol}//${parsed.host}`;
+    }
+
+    function normalizeWsUrl(raw, baseUrl = '') {
+      const candidate = raw.trim();
+      if (!candidate && baseUrl) {
+        try {
+          const b = new URL(baseUrl);
+          const wsProto = b.protocol === 'https:' ? 'wss:' : 'ws:';
+          return `${wsProto}//${b.host}/api/v1/ws`;
+        } catch {
+          return '';
+        }
+      }
+
+      if (!candidate) return '';
+      const withProtocol = /^(wss?:)?\/\//i.test(candidate) ? candidate : `ws://${candidate}`;
+      const parsed = new URL(withProtocol);
+      const path = (!parsed.pathname || parsed.pathname === '/') ? '/api/v1/ws' : parsed.pathname;
+      return `${parsed.protocol}//${parsed.host}${path}`;
+    }
+
+    function updateStatusUi(data) {
+      if (!data) return;
+
+      $('stWifi').textContent = data.network?.ssid || data.mode || '—';
+      $('stRssi').textContent = (data.network?.rssi ?? '—').toString();
+      $('stMotion').textContent = data.drive?.motion || '—';
+      $('stHeap').textContent = (data.free_heap ?? '—').toString();
+      $('stUptime').textContent = (data.uptime_ms ?? '—').toString();
+      $('stFw').textContent = data.fw || '—';
+
+      const speed = Number($('speed').value || 0);
+      $('ovMotion').textContent = data.drive?.motion || 'stop';
+      $('ovSpeed').textContent = `speed ${speed}`;
+      $('ovMode').textContent = state.wsOpen ? 'WS' : 'HTTP';
+    }
+
+    function autoDetectBase() {
+      const proto = location.protocol === 'https:' ? 'https:' : 'http:';
+      const host = location.hostname || '192.168.4.1';
+      return `${proto}//${host}:80`;
+    }
+
+    function autoDetectWS() {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const host = location.hostname || '192.168.4.1';
+      return `${proto}//${host}:80/api/v1/ws`;
+    }
+
+    async function fetchStatus() {
+      try {
+        const res = await fetch(`${state.baseUrl}/api/v1/status`, { cache: 'no-store' });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const data = await res.json();
+
+        if (data.network?.stream) {
+          if (state.streamUrl !== data.network.stream || !$('stream').getAttribute('src')) {
+            restartStream(data.network.stream, 'attach');
+          }
+        }
+
+        updateStatusUi(data);
+        if (!state.wsOpen) {
+          setConnectionBadge('ok', 'online/http');
+        }
+
+        return data;
+      } catch (error) {
+        setConnectionBadge(state.wsOpen ? 'warn' : '', state.wsOpen ? 'ws degraded' : 'offline');
+        log(`Status error: ${error.message || 'unknown'}`);
+        return null;
+      }
+    }
+
+    function connectWS() {
+      if (!state.wsUrl) {
+        return;
+      }
+
+      clearReconnectTimer();
+      closeCurrentWS();
+
+      setConnectionBadge('warn', 'connecting');
+      try {
+        state.ws = new WebSocket(state.wsUrl);
+
+        state.ws.onopen = () => {
+          state.wsOpen = true;
+          state.reconnectAttempts = 0;
+          clearReconnectTimer();
+          $('ovMode').textContent = 'WS';
+          setConnectionBadge('ok', 'online/ws');
+          log(`WS connected: ${state.wsUrl}`);
+        };
+
+        state.ws.onmessage = (event) => {
+          try {
+            const payload = JSON.parse(event.data);
+            if (payload.state) {
+              const parsedState = (typeof payload.state === 'string') ? JSON.parse(payload.state) : payload.state;
+              updateStatusUi(parsedState);
+            }
+          } catch {
+            // Keep raw messages silent to avoid noisy log for simple command replies.
+          }
+        };
+
+        state.ws.onclose = () => {
+          state.wsOpen = false;
+          $('ovMode').textContent = 'HTTP';
+          setConnectionBadge('warn', 'http fallback');
+          log('WS closed, fallback to HTTP');
+          scheduleWsReconnect();
+        };
+
+        state.ws.onerror = (error) => {
+          state.wsOpen = false;
+          setConnectionBadge('warn', 'ws error');
+          log(`WS error: ${error?.message || 'connection failed'}`);
+          scheduleWsReconnect();
+        };
+
+      } catch (error) {
+        state.wsOpen = false;
+        setConnectionBadge('', 'offline');
+        log(`WS init error: ${error.message || 'unknown'}`);
+        scheduleWsReconnect();
+      }
+    }
+
+    async function send(cmd) {
+      const payload = {
+        cmd: cmd,
+        speed: Number($('speed').value || 150),
+        duration_ms: Number($('duration').value || 0)
+      };
+
+      $('ovMotion').textContent = cmd;
+
+      if (state.wsOpen) {
+        try {
+          state.ws.send(JSON.stringify(payload));
+        } catch {
+          state.wsOpen = false;
+          log('WS send failed, using HTTP');
+        }
+      } else {
+        try {
+          const res = await fetch(`${state.baseUrl}/api/v1/control`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+        } catch (error) {
+          log(`Control error: ${error.message || 'unknown'}`);
+        }
+      }
+    }
+
+    function setKeyboardButtonActive(command) {
+      if (state.keyboardActiveButton) {
+        state.keyboardActiveButton.classList.remove('active');
+        state.keyboardActiveButton = null;
+      }
+
+      if (!command || command === 'stop') {
+        return;
+      }
+
+      const button = document.querySelector(`[data-cmd="${command}"]`);
+      if (button) {
+        button.classList.add('active');
+        state.keyboardActiveButton = button;
+      }
+    }
+
+    function isTypingTarget(target) {
+      if (!target) {
+        return false;
+      }
+
+      const tagName = target.tagName;
+      if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT') {
+        return true;
+      }
+
+      return Boolean(target.isContentEditable);
+    }
+
+    function keyToToken(code) {
+      if (code === 'KeyW' || code === 'ArrowUp') return 'up';
+      if (code === 'KeyS' || code === 'ArrowDown') return 'down';
+      if (code === 'KeyA' || code === 'ArrowLeft') return 'left';
+      if (code === 'KeyD' || code === 'ArrowRight') return 'right';
+      if (code === 'KeyQ') return 'pivot_left';
+      if (code === 'KeyE') return 'pivot_right';
+      if (code === 'Space') return 'stop';
+      return '';
+    }
+
+    function resolveKeyboardCommand() {
+      const pressed = state.keyboardPressed;
+
+      if (pressed.has('stop')) return 'stop';
+      if (pressed.has('up') && pressed.has('left')) return 'forward_left';
+      if (pressed.has('up') && pressed.has('right')) return 'forward_right';
+      if (pressed.has('down') && pressed.has('left')) return 'backward_left';
+      if (pressed.has('down') && pressed.has('right')) return 'backward_right';
+      if (pressed.has('pivot_left')) return 'pivot_left';
+      if (pressed.has('pivot_right')) return 'pivot_right';
+      if (pressed.has('up')) return 'forward';
+      if (pressed.has('down')) return 'backward';
+      if (pressed.has('left')) return 'left';
+      if (pressed.has('right')) return 'right';
+      return 'stop';
+    }
+
+    async function clearKeyboardState(sendStop = true) {
+      const shouldSendStop = sendStop && state.keyboardCommand !== 'stop';
+      state.keyboardPressed.clear();
+      state.keyboardCommand = 'stop';
+      setKeyboardButtonActive(null);
+
+      if (shouldSendStop) {
+        await send('stop');
+      }
+    }
+
+    async function syncKeyboardMotion() {
+      const nextCommand = resolveKeyboardCommand();
+      if (nextCommand === state.keyboardCommand) {
+        return;
+      }
+
+      state.keyboardCommand = nextCommand;
+      setKeyboardButtonActive(nextCommand);
+
+      if (nextCommand !== 'stop') {
+        await releaseActiveControl(false);
+      }
+
+      await send(nextCommand);
+    }
+
+    async function stopAllControls() {
+      const shouldSendStop = (state.activeControl && state.activeControl.command !== 'stop') || state.keyboardCommand !== 'stop';
+      await releaseActiveControl(false);
+      await clearKeyboardState(false);
+      if (shouldSendStop) {
+        await send('stop');
+      }
+    }
+
+    async function releaseActiveControl(sendStop = true) {
+      if (!state.activeControl) {
+        return;
+      }
+
+      const { button, command, pointerId } = state.activeControl;
+      state.activeControl = null;
+      button.classList.remove('active');
+
+      if (pointerId !== null && button.hasPointerCapture?.(pointerId)) {
+        try {
+          button.releasePointerCapture(pointerId);
+        } catch {
+          // Ignore invalid capture release.
+        }
+      }
+
+      if (sendStop && command !== 'stop') {
+        await send('stop');
+      }
+    }
+
+    function bindDriveButton(button) {
+      const command = button.dataset.cmd;
+
+      button.onpointerdown = async (event) => {
+        event.preventDefault();
+        await clearKeyboardState(false);
+
+        if (state.activeControl?.button !== button) {
+          await releaseActiveControl(true);
+        }
+
+        state.activeControl = {
+          button,
+          command,
+          pointerId: event.pointerId ?? null,
+        };
+
+        button.classList.add('active');
+        if (event.pointerId !== undefined) {
+          button.setPointerCapture?.(event.pointerId);
+        }
+
+        await send(command);
+      };
+
+      const finishPress = async (event) => {
+        if (state.activeControl?.button !== button) {
+          return;
+        }
+
+        if (event?.preventDefault) {
+          event.preventDefault();
+        }
+
+        await releaseActiveControl(true);
+      };
+
+      button.onpointerup = finishPress;
+      button.onpointercancel = finishPress;
+      button.onlostpointercapture = finishPress;
+
+      button.onkeydown = async (event) => {
+        if ((event.key !== ' ' && event.key !== 'Enter') || event.repeat) {
+          return;
+        }
+
+        event.preventDefault();
+        if (state.activeControl?.button !== button) {
+          await releaseActiveControl(true);
+        }
+
+        state.activeControl = {
+          button,
+          command,
+          pointerId: null,
+        };
+
+        button.classList.add('active');
+        await send(command);
+      };
+
+      button.onkeyup = async (event) => {
+        if (event.key !== ' ' && event.key !== 'Enter') {
+          return;
+        }
+
+        event.preventDefault();
+        await finishPress(event);
+      };
+
+      button.oncontextmenu = (event) => {
+        event.preventDefault();
+      };
+    }
+
+    function bindKeyboardControls() {
+      window.addEventListener('keydown', async (event) => {
+        if (isTypingTarget(event.target)) {
+          return;
+        }
+
+        const token = keyToToken(event.code);
+        if (!token || event.repeat) {
+          return;
+        }
+
+        if (event.code.startsWith('Arrow') || event.code === 'Space') {
+          event.preventDefault();
+        }
+
+        state.keyboardPressed.add(token);
+        await syncKeyboardMotion();
+      });
+
+      window.addEventListener('keyup', async (event) => {
+        if (isTypingTarget(event.target)) {
+          return;
+        }
+
+        const token = keyToToken(event.code);
+        if (!token) {
+          return;
+        }
+
+        if (event.code.startsWith('Arrow') || event.code === 'Space') {
+          event.preventDefault();
+        }
+
+        state.keyboardPressed.delete(token);
+        await syncKeyboardMotion();
+      });
+    }
+
+    async function applyConnectionSettings() {
+      const rawBase = $('baseUrl').value;
+      const rawWs = $('wsUrl').value;
+
+      let baseUrl = '';
+      let wsUrl = '';
+
+      try {
+        baseUrl = normalizeBaseUrl(rawBase);
+        wsUrl = normalizeWsUrl(rawWs, baseUrl);
+      } catch {
+        setConnectionBadge('', 'invalid url');
+        log('Connect failed: invalid URL in Base or WS field');
+        return;
+      }
+
+      state.baseUrl = baseUrl;
+      state.wsUrl = wsUrl;
+      $('baseUrl').value = baseUrl;
+      $('wsUrl').value = wsUrl;
+      updateApiLabel(baseUrl);
+      saveConnection(baseUrl, wsUrl);
+
+      log(`Connect requested: ${baseUrl}`);
+      connectWS();
+
+      const status = await fetchStatus();
+      if (status?.network?.stream) {
+        restartStream(status.network.stream, 'connect');
+      }
+      if (!status && !state.wsOpen) {
+        setConnectionBadge('', 'offline');
+      }
+    }
+
+    function bindControls() {
+      document.querySelectorAll('[data-cmd]').forEach(btn => {
+        bindDriveButton(btn);
+      });
+
+      bindKeyboardControls();
+
+      $('btnConnect').onclick = () => { applyConnectionSettings(); };
+      $('btnRefresh').onclick = () => { fetchStatus(); };
+      $('btnWs').onclick = () => {
+        if (!state.wsOpen) {
+          log('WS is not connected');
+          return;
+        }
+        state.ws.send(JSON.stringify({ cmd: 'stop', speed: Number($('speed').value || 0) }));
+        log('WS test frame sent');
+      };
+
+      $('speed').oninput = (event) => {
+        const speed = Number(event.target.value || 0);
+        $('speedVal').textContent = speed.toString();
+        $('ovSpeed').textContent = `speed ${speed}`;
+      };
+
+      $('baseUrl').onchange = () => {
+        const rawBase = $('baseUrl').value;
+        const rawWs = $('wsUrl').value;
+        try {
+          const baseUrl = normalizeBaseUrl(rawBase);
+          const wsUrl = normalizeWsUrl(rawWs, baseUrl);
+          saveConnection(baseUrl, wsUrl);
+        } catch {
+          // Keep silent until explicit Connect.
+        }
+      };
+
+      $('wsUrl').onchange = () => {
+        const rawBase = $('baseUrl').value;
+        const rawWs = $('wsUrl').value;
+        try {
+          const baseUrl = normalizeBaseUrl(rawBase);
+          const wsUrl = normalizeWsUrl(rawWs, baseUrl);
+          saveConnection(baseUrl, wsUrl);
+        } catch {
+          // Keep silent until explicit Connect.
+        }
+      };
+
+      window.onblur = () => {
+        stopAllControls();
+      };
+
+      document.onvisibilitychange = () => {
+        if (document.visibilityState !== 'visible') {
+          stopAllControls();
+        }
+      };
+    }
+
+    async function init() {
+      const saved = loadConnection();
+      state.baseUrl = saved.baseUrl || autoDetectBase();
+      state.wsUrl = saved.wsUrl || autoDetectWS();
+
+      $('baseUrl').value = state.baseUrl;
+      $('wsUrl').value = state.wsUrl;
+      updateApiLabel(state.baseUrl);
+      $('speedVal').textContent = $('speed').value;
+      $('ovSpeed').textContent = `speed ${$('speed').value}`;
+
+      bindStreamEvents();
+      bindControls();
+      await applyConnectionSettings();
+
+      if (state.pollTimer) {
+        clearInterval(state.pollTimer);
+      }
+      state.pollTimer = setInterval(fetchStatus, 3000);
+    }
+
+    init();
+  </script>
+</body>
+</html>
